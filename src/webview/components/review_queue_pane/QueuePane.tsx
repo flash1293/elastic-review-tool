@@ -19,7 +19,7 @@ interface Props {
   teamFilterMembers: string[];
 }
 
-type Bucket = 'unreviewed' | 'in-review-by-you' | 'in-review' | 'approved';
+type Bucket = 'unreviewed' | 'in-review-by-you' | 'in-review' | 'approved' | 'ignored';
 
 export function QueuePane({
   allPrs,
@@ -94,11 +94,27 @@ export function QueuePane({
     });
   }, []);
 
+  const [ignored, setIgnored] = useState<Set<number>>(() => loadIgnored());
+  const ignoredRef = useRef(ignored);
+  ignoredRef.current = ignored;
+
+  const toggleIgnored = useCallback((prNumber: number) => {
+    const next = new Set(ignoredRef.current);
+    if (next.has(prNumber)) {
+      next.delete(prNumber);
+    } else {
+      next.add(prNumber);
+    }
+    saveIgnored(next);
+    setIgnored(next);
+  }, []);
+
   const [collapsed, setCollapsed] = useState<Record<Bucket, boolean>>({
     unreviewed: false,
     'in-review-by-you': false,
     'in-review': false,
     approved: false,
+    ignored: true,
   });
   const toggleBucket = useCallback((key: Bucket) => {
     setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -134,13 +150,16 @@ export function QueuePane({
   const teamLabel = teamFilter ? teamFilter.replace(/^@[^/]+\//, '') : null;
 
   const total = visible.length;
+  const classifyWithIgnored = (pr: GhPullRequest): Bucket => {
+    if (ignored.has(pr.number)) return 'ignored';
+    return classifyPr(pr, teamFilterMembers, currentUserLogin);
+  };
+
   const buckets = BUCKETS.map(({ key, label, teamSuffix }) => ({
     key,
     label: teamLabel && teamSuffix ? `${label} by ${teamLabel}` : label,
     prs: visible
-      .filter(
-        (pr) => classifyPr(pr, teamFilterMembers, currentUserLogin) === key && matchesSearch(pr)
-      )
+      .filter((pr) => classifyWithIgnored(pr) === key && matchesSearch(pr))
       .sort(byNewest),
   }));
   const totalFiltered = buckets.reduce((n, b) => n + b.prs.length, 0);
@@ -232,6 +251,8 @@ export function QueuePane({
                       onSeen={markSeen}
                       hasNewCommits={updatedPrs.has(pr.number)}
                       onShaUpdate={onShaUpdate}
+                      isIgnored={ignored.has(pr.number)}
+                      onToggleIgnored={toggleIgnored}
                       teamFilterMembers={teamFilterMembers}
                     />
                   ))}
@@ -305,11 +326,13 @@ const BUCKETS: { key: Bucket; label: string; teamSuffix: boolean }[] = [
   { key: 'unreviewed', label: 'Unreviewed', teamSuffix: true },
   { key: 'in-review', label: 'In review', teamSuffix: true },
   { key: 'approved', label: 'Approved', teamSuffix: true },
+  { key: 'ignored', label: 'Ignored', teamSuffix: false },
 ];
 
 const SEEN_KEY = 'elastic-pr-reviewer.seenPrs';
 const SHOW_OWN_KEY = 'elastic-pr-reviewer.showOwnPrs';
 const SHA_MAP_KEY = 'elastic-pr-reviewer.prHeadShas';
+const IGNORED_KEY = 'elastic-pr-reviewer.ignoredPrs';
 
 function loadSeen(): Set<number> {
   try {
@@ -342,5 +365,22 @@ function saveShaMap(map: Record<number, string>): void {
     localStorage.setItem(SHA_MAP_KEY, JSON.stringify(map));
   } catch {
     // ignore
+  }
+}
+
+function loadIgnored(): Set<number> {
+  try {
+    const raw = localStorage.getItem(IGNORED_KEY);
+    return raw ? new Set(JSON.parse(raw) as number[]) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveIgnored(ignored: Set<number>): void {
+  try {
+    localStorage.setItem(IGNORED_KEY, JSON.stringify([...ignored]));
+  } catch {
+    // storage quota or unavailable — ignore
   }
 }

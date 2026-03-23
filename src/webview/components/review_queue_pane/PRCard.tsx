@@ -16,6 +16,8 @@ export function PrCard({
   onSeen,
   hasNewCommits,
   onShaUpdate,
+  isIgnored,
+  onToggleIgnored,
   teamFilterMembers,
 }: {
   pr: GhPullRequest;
@@ -25,6 +27,8 @@ export function PrCard({
   teamFilterMembers: string[];
   onSeen: (n: number) => void;
   onShaUpdate: (prNumber: number, sha: string) => void;
+  isIgnored: boolean;
+  onToggleIgnored: (n: number) => void;
 }) {
   const memberSet = new Set(teamFilterMembers);
   const isTeamAuthor = teamFilterMembers.length > 0 && memberSet.has(pr.author.login);
@@ -57,6 +61,16 @@ export function PrCard({
         <div className="pr-title">
           <span className="pr-num">#{pr.number}</span> {pr.title}
           {hasNewCommits && <span className="pr-new-commits-dot" title="New commits added" />}
+          <button
+            className="ignore-btn"
+            title={isIgnored ? 'Unignore this PR' : 'Ignore this PR'}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleIgnored(pr.number);
+            }}
+          >
+            {isIgnored ? '🔔' : '🔕'}
+          </button>
         </div>
         <div className="pr-bottom-row">
           <span className="age">

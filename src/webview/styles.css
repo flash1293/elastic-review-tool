@@ -235,7 +235,19 @@ body {
 .pr-title {
   font-size: 15px; font-weight: 600;
   line-height: 1.45; word-break: break-word; margin-bottom: 8px;
+  display: flex; align-items: flex-start; gap: 6px;
 }
+.pr-title > .pr-num,
+.pr-title > .ignore-btn { flex-shrink: 0; }
+
+.ignore-btn {
+  margin-left: auto;
+  background: none; border: none; cursor: pointer;
+  font-size: 14px; padding: 0 2px; line-height: 1;
+  opacity: 0; transition: opacity 0.15s;
+}
+.pr-card:hover .ignore-btn { opacity: 0.6; }
+.ignore-btn:hover { opacity: 1 !important; }
 .pr-num { text-decoration: none; font-weight: 600; color: var(--vscode-textLink-foreground); }
 .pr-new-commits-dot {
   display: inline-block;
